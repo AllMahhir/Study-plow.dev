@@ -5,8 +5,9 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
-  const basePath = process.env.VITE_BASE_PATH || '/';
+export default defineConfig(({command}) => {
+  const basePath =
+    process.env.VITE_BASE_PATH || (command === 'build' ? '/Study-plow.dev/' : '/');
 
   return {
     base: basePath,
@@ -16,6 +17,7 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.ico',
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
