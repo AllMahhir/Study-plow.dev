@@ -1,56 +1,37 @@
-import React, {useEffect, useMemo, useState} from 'react';
-import {ArrowLeft, FileText, Pin, Plus, Save, Search, Trash2} from 'lucide-react';
-import {CustomSelect} from '../components/CustomSelect';
-import {SubjectPicker} from '../components/SubjectPicker';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {ArrowLeft, FileText, Pencil, Pin, Plus, Save, Search, Trash2} from 'lucide-react';
 import {useStudyFlow} from '../context/StudyFlowContext';
 import {formatRelativeTime} from '../lib/dateUtils';
-import {Note, NoteCategory} from '../types/studyflow';
-
-const NOTE_CATEGORIES: NoteCategory[] = [
-  'Ringkasan Materi',
-  'Latihan Soal',
-  'Referensi',
-  'Ide Proyek',
-  'Lainnya',
-];
+import {Note} from '../types/studyflow';
 
 export const NotesPage: React.FC = () => {
-  const {notes, subjects, addNote, updateNote, deleteNote, requestConfirm, showToast} =
-    useStudyFlow();
+  const {notes, addNote, updateNote, deleteNote, requestConfirm, showToast} = useStudyFlow();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | NoteCategory>('all');
-  const [subjectFilter, setSubjectFilter] = useState<string>('all');
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(notes[0]?.id || null);
   const [mobileEditing, setMobileEditing] = useState(false);
 
-  // Draft editor state
+  // Draft editor state (judul & isi saja)
   const [draftTitle, setDraftTitle] = useState('');
   const [draftContent, setDraftContent] = useState('');
-  const [draftSubjectId, setDraftSubjectId] = useState<string | null>(null);
-  const [draftCustomSubjectName, setDraftCustomSubjectName] = useState<string | undefined>(
-    undefined,
-  );
-  const [draftCategory, setDraftCategory] = useState<NoteCategory>('Ringkasan Materi');
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  const pinnedCount = useMemo(() => notes.filter((n) => n.pinned).length, [notes]);
 
   const filteredNotes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return [...notes]
       .filter((n) => {
-        if (categoryFilter !== 'all' && n.category !== categoryFilter) return false;
-        if (subjectFilter !== 'all' && (n.subjectId || 'none') !== subjectFilter) return false;
-        if (q) {
-          const hay = `${n.title} ${n.content} ${n.category}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
+        if (!q) return true;
+        return `${n.title} ${n.content}`.toLowerCase().includes(q);
       })
       .sort((a, b) => {
         if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
         return b.updatedAt.localeCompare(a.updatedAt);
       });
-  }, [notes, searchQuery, categoryFilter, subjectFilter]);
+  }, [notes, searchQuery]);
 
   const activeNote = useMemo(
     () => notes.find((n) => n.id === selectedNoteId) || null,
@@ -61,9 +42,6 @@ export const NotesPage: React.FC = () => {
     if (activeNote) {
       setDraftTitle(activeNote.title);
       setDraftContent(activeNote.content);
-      setDraftSubjectId(activeNote.subjectId);
-      setDraftCustomSubjectName(activeNote.customSubjectName);
-      setDraftCategory(activeNote.category);
       setHasUnsavedChanges(false);
     }
   }, [activeNote?.id]);
@@ -76,16 +54,39 @@ export const NotesPage: React.FC = () => {
     }
   }, [notes, selectedNoteId]);
 
+  const commitUnsavedChanges = () => {
+    if (hasUnsavedChanges && activeNote) {
+      updateNote(activeNote.id, {
+        title: draftTitle.trim() || activeNote.title,
+        content: draftContent,
+      });
+      setHasUnsavedChanges(false);
+    }
+  };
+
+  const handleSelectNote = (note: Note) => {
+    if (note.id !== activeNote?.id) {
+      commitUnsavedChanges();
+    }
+    setSelectedNoteId(note.id);
+    setMobileEditing(true);
+  };
+
   const handleCreateNote = () => {
+    commitUnsavedChanges();
     const created = addNote({
       title: 'Catatan Baru',
       content: '',
-      subjectId: subjectFilter !== 'all' && subjectFilter !== 'none' ? subjectFilter : subjects[0]?.id || null,
-      category: categoryFilter !== 'all' ? categoryFilter : 'Ringkasan Materi',
+      subjectId: null,
+      category: 'Lainnya',
       pinned: false,
     });
     setSelectedNoteId(created.id);
     setMobileEditing(true);
+    requestAnimationFrame(() => {
+      titleInputRef.current?.focus();
+      titleInputRef.current?.select();
+    });
   };
 
   const handleSave = () => {
@@ -97,16 +98,18 @@ export const NotesPage: React.FC = () => {
     updateNote(activeNote.id, {
       title: draftTitle.trim(),
       content: draftContent,
-      subjectId: draftSubjectId,
-      customSubjectName: draftSubjectId ? undefined : draftCustomSubjectName,
-      category: draftCategory,
     });
     setHasUnsavedChanges(false);
     showToast({type: 'success', title: 'Catatan disimpan'});
   };
 
   const handleTogglePin = (note: Note) => {
-    updateNote(note.id, {pinned: !note.pinned});
+    const nextPinned = !note.pinned;
+    updateNote(note.id, {pinned: nextPinned});
+    showToast({
+      type: 'info',
+      title: nextPinned ? 'Catatan disematkan' : 'Sematan catatan dilepas',
+    });
   };
 
   const handleDelete = (note: Note) => {
@@ -117,8 +120,6 @@ export const NotesPage: React.FC = () => {
       onConfirm: () => deleteNote(note.id),
     });
   };
-
-  const getSubject = (id: string | null) => subjects.find((s) => s.id === id);
 
   const wordCount = draftContent.trim() ? draftContent.trim().split(/\s+/).length : 0;
 
@@ -131,7 +132,7 @@ export const NotesPage: React.FC = () => {
             Catatan Belajar
           </h2>
           <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
-            {notes.length} catatan tersimpan · Kelompokkan per mata pelajaran & kategori
+            {notes.length} catatan tersimpan · {pinnedCount} disematkan
           </p>
         </div>
         <button
@@ -152,7 +153,7 @@ export const NotesPage: React.FC = () => {
             mobileEditing ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="space-y-2.5 border-b border-slate-200 p-3.5 dark:border-slate-800">
+          <div className="border-b border-slate-200 p-3.5 dark:border-slate-800">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -161,35 +162,6 @@ export const NotesPage: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari catatan..."
                 className="w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 pr-3 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <CustomSelect
-                ariaLabel="Filter kategori catatan"
-                compact
-                value={categoryFilter}
-                onChange={(val) => setCategoryFilter(val as 'all' | NoteCategory)}
-                options={[
-                  {value: 'all', label: 'Semua Kategori'},
-                  ...NOTE_CATEGORIES.map((c) => ({value: c, label: c})),
-                ]}
-              />
-
-              <CustomSelect
-                ariaLabel="Filter mapel catatan"
-                compact
-                value={subjectFilter}
-                onChange={(val) => setSubjectFilter(val)}
-                options={[
-                  {value: 'all', label: 'Semua Mapel'},
-                  {value: 'none', label: 'Umum / Manual'},
-                  ...subjects.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                    colorDot: s.color,
-                  })),
-                ]}
               />
             </div>
           </div>
@@ -202,57 +174,89 @@ export const NotesPage: React.FC = () => {
                   Tidak ada catatan
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Buat catatan baru untuk merangkum materi pelajaran Anda.
+                  Buat catatan baru untuk menulis ringkasan atau poin penting.
                 </p>
               </div>
             ) : (
               filteredNotes.map((note) => {
-                const subject = getSubject(note.subjectId);
                 const isSelected = note.id === selectedNoteId;
                 return (
-                  <button
+                  <div
                     key={note.id}
-                    type="button"
-                    onClick={() => {
-                      if (hasUnsavedChanges && activeNote) {
-                        updateNote(activeNote.id, {
-                          title: draftTitle.trim() || activeNote.title,
-                          content: draftContent,
-                          subjectId: draftSubjectId,
-                          customSubjectName: draftSubjectId ? undefined : draftCustomSubjectName,
-                          category: draftCategory,
-                        });
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleSelectNote(note)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectNote(note);
                       }
-                      setSelectedNoteId(note.id);
-                      setMobileEditing(true);
                     }}
-                    className={`w-full px-4 py-3 text-left transition-colors ${
+                    className={`group cursor-pointer px-4 py-3 text-left transition-colors ${
                       isSelected
                         ? 'bg-indigo-50/70 dark:bg-indigo-950/35'
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                      <p className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                         {note.title}
                       </p>
-                      {note.pinned && (
-                        <Pin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                      )}
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleTogglePin(note);
+                          }}
+                          aria-label={note.pinned ? 'Lepas sematan' : 'Sematkan catatan'}
+                          className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                            note.pinned
+                              ? 'text-indigo-600 hover:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-indigo-950/60'
+                              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                          }`}
+                        >
+                          <Pin className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectNote(note);
+                          }}
+                          aria-label={`Edit ${note.title}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(note);
+                          }}
+                          aria-label={`Hapus ${note.title}`}
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
                       {note.content || 'Belum ada isi catatan...'}
                     </p>
-                    <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
-                      <span>
-                        {subject ? subject.code || subject.name : note.customSubjectName || 'Umum'}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{note.category}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{formatRelativeTime(note.updatedAt)}</span>
+                    <div className="mt-2 flex items-center gap-1.5 text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+                      {note.pinned && (
+                        <>
+                          <span className="font-medium text-indigo-600 dark:text-indigo-400">
+                            Disematkan
+                          </span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
+                      <span>{formatRelativeTime(note.updatedAt)}</span>
                     </div>
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -290,40 +294,18 @@ export const NotesPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setMobileEditing(false)}
+                    onClick={() => {
+                      commitUnsavedChanges();
+                      setMobileEditing(false);
+                    }}
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 lg:hidden dark:border-slate-700 dark:text-slate-300"
                     aria-label="Kembali ke daftar catatan"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </button>
-
-                  <div className="w-44 sm:w-52">
-                    <SubjectPicker
-                      subjectId={draftSubjectId}
-                      customSubjectName={draftCustomSubjectName}
-                      onChange={(next) => {
-                        setDraftSubjectId(next.subjectId);
-                        setDraftCustomSubjectName(next.customSubjectName);
-                        setHasUnsavedChanges(true);
-                      }}
-                      emptyLabel="Umum"
-                      label="Pilih Mata Pelajaran"
-                      compact
-                    />
-                  </div>
-
-                  <div className="w-40">
-                    <CustomSelect
-                      ariaLabel="Pilih kategori catatan"
-                      compact
-                      value={draftCategory}
-                      onChange={(val) => {
-                        setDraftCategory(val as NoteCategory);
-                        setHasUnsavedChanges(true);
-                      }}
-                      options={NOTE_CATEGORIES.map((c) => ({value: c, label: c}))}
-                    />
-                  </div>
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {hasUnsavedChanges ? 'Perubahan belum disimpan' : 'Tersimpan'}
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -331,13 +313,14 @@ export const NotesPage: React.FC = () => {
                     type="button"
                     onClick={() => handleTogglePin(activeNote)}
                     aria-label={activeNote.pinned ? 'Lepas sematan' : 'Sematkan catatan'}
-                    className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
+                    className={`flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                       activeNote.pinned
                         ? 'border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-400'
-                        : 'border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <Pin className="h-4 w-4" />
+                    <Pin className="h-3.5 w-3.5" />
+                    <span>{activeNote.pinned ? 'Disematkan' : 'Sematkan'}</span>
                   </button>
 
                   <button
@@ -352,7 +335,7 @@ export const NotesPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="flex min-h-[36px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
+                    className="flex min-h-[36px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
                   >
                     <Save className="h-3.5 w-3.5" />
                     <span>{hasUnsavedChanges ? 'Simpan*' : 'Simpan'}</span>
@@ -363,6 +346,7 @@ export const NotesPage: React.FC = () => {
               {/* Editor Inputs */}
               <div className="flex flex-1 flex-col p-5">
                 <input
+                  ref={titleInputRef}
                   type="text"
                   value={draftTitle}
                   onChange={(e) => {
@@ -379,7 +363,7 @@ export const NotesPage: React.FC = () => {
                     setDraftContent(e.target.value);
                     setHasUnsavedChanges(true);
                   }}
-                  placeholder="Mulai tulis ringkasan materi, rumus, atau poin penting di sini..."
+                  placeholder="Tulis isi catatan di sini..."
                   className="mt-4 min-h-[340px] w-full flex-1 resize-none border-0 bg-transparent text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 focus:outline-none dark:text-slate-300"
                 />
 
