@@ -1,0 +1,8 @@
+{
+  "name": "StudyFlow Pro",
+  "description": "Platform produktivitas dan manajemen belajar pribadi untuk pelajar dengan tugas, kalender, jadwal, catatan, target belajar, analitik, dan timer Pomodoro.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
