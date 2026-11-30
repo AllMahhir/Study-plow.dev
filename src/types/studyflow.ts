@@ -1,14 +1,4 @@
-export type PageId =
-  | 'dashboard'
-  | 'tasks'
-  | 'calendar'
-  | 'schedule'
-  | 'subjects'
-  | 'notes'
-  | 'goals'
-  | 'analytics'
-  | 'pomodoro'
-  | 'settings';
+export type PageId = 'dashboard' | 'tasks' | 'schedule' | 'notes' | 'settings';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 

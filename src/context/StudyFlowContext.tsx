@@ -28,18 +28,7 @@ import {
   ToastMessage,
 } from '../types/studyflow';
 
-const VALID_PAGES: PageId[] = [
-  'dashboard',
-  'tasks',
-  'calendar',
-  'schedule',
-  'subjects',
-  'notes',
-  'goals',
-  'analytics',
-  'pomodoro',
-  'settings',
-];
+const VALID_PAGES: PageId[] = ['dashboard', 'tasks', 'schedule', 'notes', 'settings'];
 
 function getInitialPage(): PageId {
   if (typeof window === 'undefined') return 'dashboard';

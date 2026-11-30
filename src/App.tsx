@@ -6,15 +6,10 @@ import {OfflineIndicator} from './components/PWAComponents';
 import {TaskFormModal} from './components/TaskFormModal';
 import {ToastContainer} from './components/ToastContainer';
 import {StudyFlowProvider, useStudyFlow} from './context/StudyFlowContext';
-import {AnalyticsPage} from './pages/AnalyticsPage';
-import {CalendarPage} from './pages/CalendarPage';
 import {DashboardPage} from './pages/DashboardPage';
 import {NotesPage} from './pages/NotesPage';
-import {PomodoroPage} from './pages/PomodoroPage';
 import {SchedulePage} from './pages/SchedulePage';
 import {SettingsPage} from './pages/SettingsPage';
-import {StudyGoalsPage} from './pages/StudyGoalsPage';
-import {SubjectsPage} from './pages/SubjectsPage';
 import {TasksPage} from './pages/TasksPage';
 
 const PageRouter: React.FC = () => {
@@ -31,20 +26,10 @@ const PageRouter: React.FC = () => {
         return <DashboardPage />;
       case 'tasks':
         return <TasksPage />;
-      case 'calendar':
-        return <CalendarPage />;
       case 'schedule':
         return <SchedulePage />;
-      case 'subjects':
-        return <SubjectsPage />;
       case 'notes':
         return <NotesPage />;
-      case 'goals':
-        return <StudyGoalsPage />;
-      case 'analytics':
-        return <AnalyticsPage />;
-      case 'pomodoro':
-        return <PomodoroPage />;
       case 'settings':
         return <SettingsPage />;
       default:

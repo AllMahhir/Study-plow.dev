@@ -1,354 +1,172 @@
-import React, {useRef, useState} from 'react';
-import {
-  Check,
-  Download,
-  Monitor,
-  Moon,
-  RotateCcw,
-  Sun,
-  Trash2,
-  Upload,
-} from 'lucide-react';
-import {PWAInstallButton} from '../components/PWAComponents';
+import React, {useRef} from 'react';
+import {Download, Monitor, Moon, Sun, Trash2, Upload} from 'lucide-react';
 import {useStudyFlow} from '../context/StudyFlowContext';
-import {useOnlineStatus, usePWAInstall} from '../hooks/usePWAInstall';
+import {validateBackupPayload} from '../lib/storage';
 import {ThemeMode} from '../types/studyflow';
+
+const THEME_OPTIONS: {value: ThemeMode; label: string; icon: React.ComponentType<{className?: string}>}[] = [
+  {value: 'light', label: 'Terang', icon: Sun},
+  {value: 'dark', label: 'Gelap', icon: Moon},
+  {value: 'system', label: 'Sistem', icon: Monitor},
+];
 
 export const SettingsPage: React.FC = () => {
   const {
+    tasks,
+    schedules,
+    notes,
     settings,
     setTheme,
-    updateSettings,
     exportData,
     importData,
-    resetToDemoData,
     clearAllData,
     requestConfirm,
-    tasks,
-    subjects,
-    notes,
-    goals,
-    schedules,
+    showToast,
   } = useStudyFlow();
 
-  const {isInstalled} = usePWAInstall();
-  const isOnline = useOnlineStatus();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [name, setName] = useState(settings.profile.name);
-  const [institution, setInstitution] = useState(settings.profile.institution);
-  const [major, setMajor] = useState(settings.profile.major);
-  const [dailyTarget, setDailyTarget] = useState(
-    String(settings.profile.dailyFocusTargetMinutes),
-  );
-
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateSettings({
-      profile: {
-        name: name.trim() || 'Pelajar StudyFlow',
-        institution: institution.trim() || 'Sekolah / Kampus',
-        major: major.trim() || 'Umum',
-        dailyFocusTargetMinutes: Math.max(15, Math.min(720, Number(dailyTarget) || 120)),
-      },
-    });
-  };
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    requestConfirm({
-      title: 'Impor Data Cadangan',
-      message:
-        'Mengimpor file JSON akan menggantikan data StudyFlow Pro yang saat ini tersimpan di browser Anda. Lanjutkan?',
-      confirmLabel: 'Ya, Impor Data',
-      variant: 'primary',
-      onConfirm: () => {
-        importData(text);
-      },
-    });
     e.target.value = '';
-  };
+    if (!file) return;
 
-  const handleResetDemo = () => {
-    requestConfirm({
-      title: 'Pulihkan Data Contoh',
-      message:
-        'Seluruh data saat ini akan diganti dengan data contoh bawaan StudyFlow Pro. Lanjutkan?',
-      confirmLabel: 'Pulihkan Contoh',
-      variant: 'primary',
-      onConfirm: resetToDemoData,
-    });
+    try {
+      const rawText = await file.text();
+      const parsed = JSON.parse(rawText);
+      const preview = validateBackupPayload(parsed);
+
+      requestConfirm({
+        title: 'Impor Data Backup',
+        message: `Pulihkan ${preview.tasks.length} tugas, ${preview.schedules.length} jadwal, dan ${preview.notes.length} catatan? Data saat ini akan diganti dengan isi file ini.`,
+        confirmLabel: 'Impor Data',
+        variant: 'primary',
+        onConfirm: () => {
+          importData(rawText);
+        },
+      });
+    } catch (err) {
+      showToast({
+        type: 'error',
+        title: 'File tidak valid',
+        description: err instanceof Error ? err.message : 'Pastikan Anda memilih file backup JSON StudyFlow.',
+      });
+    }
   };
 
   const handleClearAll = () => {
     requestConfirm({
-      title: 'Hapus Seluruh Data',
-      message:
-        'Semua tugas, mata pelajaran, jadwal, catatan, target, dan riwayat Pomodoro akan dihapus permanen. Pastikan Anda sudah melakukan Export JSON terlebih dahulu.',
-      confirmLabel: 'Hapus Permanen',
+      title: 'Hapus Semua Data',
+      message: 'Seluruh tugas, jadwal pelajaran, dan catatan akan dihapus permanen dari perangkat ini.',
+      confirmLabel: 'Hapus Semua',
+      variant: 'danger',
       onConfirm: clearAllData,
     });
   };
 
-  const themeOptions: {id: ThemeMode; label: string; icon: React.ComponentType<{className?: string}>}[] = [
-    {id: 'light', label: 'Light Mode', icon: Sun},
-    {id: 'dark', label: 'Dark Mode', icon: Moon},
-    {id: 'system', label: 'System Mode', icon: Monitor},
-  ];
-
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-5">
       <div>
         <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
           Pengaturan
         </h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Kelola profil belajar, tampilan tema, preferensi kalender, serta cadangan data JSON
+          Transfer data antar perangkat dan atur tampilan aplikasi.
         </p>
       </div>
 
-      {/* Profil Pengguna */}
+      {/* Transfer Data */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#12151C]">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Profil Pelajar
+          Transfer Data
         </h3>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          Informasi lokal yang ditampilkan pada ringkasan Dashboard
+        <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          Ekspor data ke file JSON untuk cadangan atau memindahkan tugas, jadwal pelajaran, dan catatan ke perangkat lain.
         </p>
 
-        <form onSubmit={handleSaveProfile} className="mt-4 space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="prof-name"
-                className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                Nama Lengkap / Panggilan
-              </label>
-              <input
-                id="prof-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="prof-inst"
-                className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                Sekolah / Universitas
-              </label>
-              <input
-                id="prof-inst"
-                type="text"
-                value={institution}
-                onChange={(e) => setInstitution(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="prof-major"
-                className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                Jurusan / Peminatan
-              </label>
-              <input
-                id="prof-major"
-                type="text"
-                value={major}
-                onChange={(e) => setMajor(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="prof-target"
-                className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300"
-              >
-                Target Fokus Harian (Menit)
-              </label>
-              <input
-                id="prof-target"
-                type="number"
-                min={15}
-                max={720}
-                step={15}
-                value={dailyTarget}
-                onChange={(e) => setDailyTarget(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              className="flex min-h-[40px] items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-700"
-            >
-              <Check className="h-3.5 w-3.5" />
-              <span>Simpan Profil</span>
-            </button>
-          </div>
-        </form>
-      </section>
-
-      {/* Tema & Preferensi */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#12151C]">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Tampilan & Preferensi
-        </h3>
-        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-          Pilih mode warna antarmuka dan perilaku kalender
+        <p className="mt-3 text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300">
+          Data tersimpan: {tasks.length} tugas · {schedules.length} jadwal · {notes.length} catatan
         </p>
 
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {themeOptions.map((opt) => {
-            const Icon = opt.icon;
-            const active = settings.theme === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setTheme(opt.id)}
-                className={`flex min-h-[48px] items-center justify-between rounded-xl border px-4 py-3 text-left text-xs font-medium transition-colors ${
-                  active
-                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/50 dark:text-indigo-300'
-                    : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800/50'
-                }`}
-              >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4" />
-                  <span>{opt.label}</span>
-                </span>
-                {active && <Check className="h-4 w-4" />}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-5 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
-          <label className="flex cursor-pointer items-center justify-between gap-4 py-3.5">
-            <div>
-              <p className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                Mulai Minggu pada Hari Senin
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Berlaku untuk tampilan Kalender dan Jadwal Pelajaran
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.weekStartsOnMonday}
-              onChange={(e) => updateSettings({weekStartsOnMonday: e.target.checked})}
-              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-            />
-          </label>
-
-          <label className="flex cursor-pointer items-center justify-between gap-4 py-3.5">
-            <div>
-              <p className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                Suara Pengingat Pomodoro
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Putar nada lembut saat sesi fokus atau istirahat berakhir
-              </p>
-            </div>
-            <input
-              type="checkbox"
-              checked={settings.pomodoro.soundEnabled}
-              onChange={(e) =>
-                updateSettings({
-                  pomodoro: {...settings.pomodoro, soundEnabled: e.target.checked},
-                })
-              }
-              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-            />
-          </label>
-        </div>
-      </section>
-
-      {/* PWA & Offline */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#12151C]">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Aplikasi Web Progresif (PWA)
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {isInstalled
-                ? 'StudyFlow Pro sudah terpasang dan berjalan dalam mode standalone.'
-                : 'Pasang StudyFlow Pro ke layar utama agar dapat diakses cepat dan tetap berjalan saat offline.'}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
-              Status Jaringan: {isOnline ? 'Terhubung (Online)' : 'Offline (Data Lokal Aktif)'}
-            </p>
-          </div>
-          <div className="shrink-0">
-            <PWAInstallButton compact />
-          </div>
-        </div>
-      </section>
-
-      {/* Pengelolaan Data (Export/Import/Reset) */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#12151C]">
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-          Pengelolaan Data Lokal
-        </h3>
-        <p className="mt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-          Tersimpan otomatis di Local Storage: {tasks.length} tugas · {subjects.length} mapel ·{' '}
-          {schedules.length} jadwal · {notes.length} catatan · {goals.length} target
-        </p>
-
-        <div className="mt-4 flex flex-wrap gap-2.5">
+        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
           <button
             type="button"
             onClick={exportData}
-            className="flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export Data (JSON)</span>
+            <Download className="h-4 w-4 shrink-0" />
+            <span>Ekspor Data (.json)</span>
           </button>
 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <Upload className="h-3.5 w-3.5" />
-            <span>Import Data (JSON)</span>
+            <Upload className="h-4 w-4 shrink-0" />
+            <span>Impor Data (.json)</span>
           </button>
+
           <input
             ref={fileInputRef}
             type="file"
             accept=".json,application/json"
-            onChange={handleFileChange}
+            onChange={handleFileSelected}
             className="hidden"
           />
+        </div>
+      </section>
 
-          <button
-            type="button"
-            onClick={handleResetDemo}
-            className="flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Pulihkan Data Contoh</span>
-          </button>
+      {/* Tema */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#12151C]">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          Tampilan
+        </h3>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Pilih mode warna yang nyaman digunakan.
+        </p>
 
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {THEME_OPTIONS.map((option) => {
+            const Icon = option.icon;
+            const active = settings.theme === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setTheme(option.value)}
+                className={`flex min-h-[42px] items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                  active
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/50 dark:text-indigo-300'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Hapus Data */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#12151C]">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Reset Data
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Kosongkan seluruh tugas, jadwal, dan catatan dari perangkat ini.
+            </p>
+          </div>
           <button
             type="button"
             onClick={handleClearAll}
-            className="flex min-h-[40px] items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-700 transition-colors hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-red-200 px-3.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 whitespace-nowrap shrink-0 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>Hapus Semua Data</span>
+            <Trash2 className="h-3.5 w-3.5 shrink-0" />
+            <span>Hapus Semua</span>
           </button>
         </div>
       </section>

@@ -87,13 +87,11 @@ export function validateBackupPayload(raw: unknown): StudyFlowBackup {
   }
   const data = raw as Partial<StudyFlowBackup>;
   if (
-    !Array.isArray(data.subjects) ||
     !Array.isArray(data.tasks) ||
     !Array.isArray(data.schedules) ||
-    !Array.isArray(data.notes) ||
-    !Array.isArray(data.goals)
+    !Array.isArray(data.notes)
   ) {
-    throw new Error('Struktur data StudyFlow Pro tidak lengkap atau rusak.');
+    throw new Error('Struktur data StudyFlow tidak lengkap atau rusak.');
   }
 
   const mergedSettings: AppSettings = {
@@ -112,11 +110,11 @@ export function validateBackupPayload(raw: unknown): StudyFlowBackup {
   return {
     version: typeof data.version === 'number' ? data.version : 1,
     exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : new Date().toISOString(),
-    subjects: data.subjects as Subject[],
+    subjects: Array.isArray(data.subjects) ? (data.subjects as Subject[]) : [],
     tasks: data.tasks as Task[],
     schedules: data.schedules as ScheduleBlock[],
     notes: data.notes as Note[],
-    goals: data.goals as StudyGoal[],
+    goals: Array.isArray(data.goals) ? (data.goals as StudyGoal[]) : [],
     pomodoroLogs: Array.isArray(data.pomodoroLogs)
       ? (data.pomodoroLogs as PomodoroSessionLog[])
       : [],
