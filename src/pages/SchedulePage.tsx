@@ -2,7 +2,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {Clock, MapPin, Pencil, Plus, Trash2} from 'lucide-react';
 import {Modal} from '../components/Modal';
 import {useStudyFlow} from '../context/StudyFlowContext';
-import {DAY_NAMES_ID, DAY_SHORT_ID, getDurationMinutes} from '../lib/dateUtils';
+import {DAY_NAMES_ID, DAY_SHORT_ID, getDurationMinutes, isScheduleOngoing} from '../lib/dateUtils';
 import {ScheduleBlock} from '../types/studyflow';
 
 export const SchedulePage: React.FC = () => {
@@ -17,6 +17,12 @@ export const SchedulePage: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<'week' | 'day'>('week');
   const [selectedDay, setSelectedDay] = useState<number>(() => new Date().getDay());
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBlock, setEditingBlock] = useState<ScheduleBlock | null>(null);
@@ -219,7 +225,7 @@ export const SchedulePage: React.FC = () => {
           const dayBlocks = schedules
             .filter((s) => s.dayOfWeek === dow)
             .sort((a, b) => a.startTime.localeCompare(b.startTime));
-          const isToday = new Date().getDay() === dow;
+          const isToday = now.getDay() === dow;
 
           return (
             <section
@@ -260,18 +266,37 @@ export const SchedulePage: React.FC = () => {
                   {dayBlocks.map((block) => {
                     const {primaryTitle, optionalTopic} = getBlockDisplay(block);
                     const meta = [optionalTopic, block.notes].filter(Boolean).join(' · ');
+                    const ongoing = isScheduleOngoing(block.dayOfWeek, block.startTime, block.endTime, now);
 
                     return (
                       <div
                         key={block.id}
-                        className="flex items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/25"
+                        className={`flex items-start justify-between gap-3 px-4 py-3 transition-colors ${
+                          ongoing
+                            ? 'bg-indigo-50/75 dark:bg-indigo-950/35'
+                            : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/25'
+                        }`}
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                            <Clock className="h-3 w-3" />
+                          <div
+                            className={`flex flex-wrap items-center gap-1.5 font-mono text-xs tabular-nums ${
+                              ongoing
+                                ? 'font-medium text-indigo-600 dark:text-indigo-400'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            <Clock className="h-3 w-3 shrink-0" />
                             <span>
                               {block.startTime} – {block.endTime}
                             </span>
+                            {ongoing && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-sans font-semibold text-indigo-600 dark:text-indigo-400">
+                                  Sedang berlangsung
+                                </span>
+                              </>
+                            )}
                           </div>
                           <p className="mt-1 truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                             {primaryTitle}

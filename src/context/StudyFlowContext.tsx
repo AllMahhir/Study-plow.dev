@@ -83,6 +83,7 @@ interface StudyFlowContextValue {
   updateTask: (id: string, data: Partial<Omit<Task, 'id' | 'createdAt'>>) => void;
   toggleTaskStatus: (id: string, nextStatus?: TaskStatus) => void;
   deleteTask: (id: string) => void;
+  clearCompletedTasks: () => void;
   // Schedule CRUD
   addSchedule: (data: Omit<ScheduleBlock, 'id'>) => void;
   updateSchedule: (id: string, data: Partial<Omit<ScheduleBlock, 'id'>>) => void;
@@ -370,6 +371,13 @@ export const StudyFlowProvider: React.FC<{children: React.ReactNode}> = ({childr
     },
     [showToast],
   );
+
+  const clearCompletedTasks = useCallback(() => {
+    const doneCount = tasks.filter((t) => t.status === 'done').length;
+    if (doneCount === 0) return;
+    setTasks((prev) => prev.filter((t) => t.status !== 'done'));
+    showToast({type: 'info', title: `${doneCount} tugas selesai dibersihkan`});
+  }, [showToast, tasks]);
 
   // Schedule CRUD
   const addSchedule = useCallback(
@@ -799,6 +807,7 @@ export const StudyFlowProvider: React.FC<{children: React.ReactNode}> = ({childr
         updateTask,
         toggleTaskStatus,
         deleteTask,
+        clearCompletedTasks,
         addSchedule,
         updateSchedule,
         deleteSchedule,

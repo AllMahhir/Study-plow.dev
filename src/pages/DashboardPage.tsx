@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {ArrowRight, Check, CheckSquare, Clock, FileText, Pin, Plus} from 'lucide-react';
 import {useStudyFlow} from '../context/StudyFlowContext';
 import {
@@ -6,6 +6,7 @@ import {
   formatLongDate,
   formatShortDate,
   isOverdueISO,
+  isScheduleOngoing,
   isTodayISO,
   toISODate,
 } from '../lib/dateUtils';
@@ -21,7 +22,14 @@ export const DashboardPage: React.FC = () => {
     openQuickTaskModal,
   } = useStudyFlow();
 
-  const today = new Date();
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const today = now;
   const todayISO = toISODate(today);
   const todayDow = today.getDay();
 
@@ -228,17 +236,38 @@ export const DashboardPage: React.FC = () => {
                       ? sch.title.trim()
                       : '';
                   const meta = [topic, sch.location].filter(Boolean).join(' · ');
+                  const ongoing = isScheduleOngoing(sch.dayOfWeek, sch.startTime, sch.endTime, now);
 
                   return (
-                    <div key={sch.id} className="flex items-start gap-3 px-4 py-3">
-                      <div className="w-14 shrink-0 font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                    <div
+                      key={sch.id}
+                      className={`flex items-start gap-3 px-4 py-3 transition-colors ${
+                        ongoing ? 'bg-indigo-50/75 dark:bg-indigo-950/35' : ''
+                      }`}
+                    >
+                      <div
+                        className={`w-14 shrink-0 font-mono text-xs tabular-nums ${
+                          ongoing
+                            ? 'font-medium text-indigo-600 dark:text-indigo-400'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
                         <div>{sch.startTime}</div>
-                        <div className="text-slate-400">{sch.endTime}</div>
+                        <div className={ongoing ? 'text-indigo-500/80 dark:text-indigo-400/80' : 'text-slate-400'}>
+                          {sch.endTime}
+                        </div>
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
-                          {primaryTitle}
-                        </p>
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                          <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                            {primaryTitle}
+                          </p>
+                          {ongoing && (
+                            <span className="text-[11px] font-semibold text-indigo-600 whitespace-nowrap dark:text-indigo-400">
+                              Sedang berlangsung
+                            </span>
+                          )}
+                        </div>
                         {meta && (
                           <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                             {meta}

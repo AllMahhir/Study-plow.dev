@@ -116,6 +116,24 @@ export function getDurationMinutes(startTime: string, endTime: string): number {
   return Math.max(0, eh * 60 + em - (sh * 60 + sm));
 }
 
+export function isScheduleOngoing(
+  dayOfWeek: number,
+  startTime: string,
+  endTime: string,
+  now: Date = new Date(),
+): boolean {
+  if (dayOfWeek !== now.getDay()) return false;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const [sh, sm] = startTime.split(':').map(Number);
+  const [eh, em] = endTime.split(':').map(Number);
+  if (Number.isNaN(sh) || Number.isNaN(sm) || Number.isNaN(eh) || Number.isNaN(em)) {
+    return false;
+  }
+  const startMinutes = sh * 60 + sm;
+  const endMinutes = eh * 60 + em;
+  return nowMinutes >= startMinutes && nowMinutes < endMinutes;
+}
+
 export function formatMinutesHuman(totalMinutes: number): string {
   if (totalMinutes < 60) return `${totalMinutes} mnt`;
   const h = Math.floor(totalMinutes / 60);

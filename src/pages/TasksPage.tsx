@@ -12,7 +12,14 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 };
 
 export const TasksPage: React.FC = () => {
-  const {tasks, subjects, toggleTaskStatus, deleteTask, requestConfirm} = useStudyFlow();
+  const {
+    tasks,
+    subjects,
+    toggleTaskStatus,
+    deleteTask,
+    clearCompletedTasks,
+    requestConfirm,
+  } = useStudyFlow();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all');
@@ -26,7 +33,8 @@ export const TasksPage: React.FC = () => {
         if (filter === 'active' && t.status === 'done') return false;
         if (filter === 'done' && t.status !== 'done') return false;
         if (q) {
-          const hay = `${t.title} ${t.description} ${t.customSubjectName || ''}`.toLowerCase();
+          const subjectName = subjects.find((s) => s.id === t.subjectId)?.name || t.customSubjectName || '';
+          const hay = `${t.title} ${t.description} ${subjectName}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -36,7 +44,7 @@ export const TasksPage: React.FC = () => {
         if (a.status !== 'done' && b.status === 'done') return -1;
         return a.dueDate.localeCompare(b.dueDate);
       });
-  }, [tasks, searchQuery, filter]);
+  }, [tasks, subjects, searchQuery, filter]);
 
   const handleDelete = (task: Task) => {
     requestConfirm({
@@ -52,10 +60,21 @@ export const TasksPage: React.FC = () => {
   const activeCount = tasks.filter((t) => t.status !== 'done').length;
   const doneCount = tasks.filter((t) => t.status === 'done').length;
 
+  const handleClearCompleted = () => {
+    if (doneCount === 0) return;
+    requestConfirm({
+      title: 'Bersihkan Tugas Selesai',
+      message: `Hapus ${doneCount} tugas yang sudah selesai? Tindakan ini tidak dapat dibatalkan.`,
+      confirmLabel: 'Bersihkan',
+      variant: 'danger',
+      onConfirm: clearCompletedTasks,
+    });
+  };
+
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
             Tugas
@@ -64,17 +83,30 @@ export const TasksPage: React.FC = () => {
             {activeCount} aktif · {doneCount} selesai
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingTask(null);
-            setModalOpen(true);
-          }}
-          className="flex min-h-[38px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Tambah</span>
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {doneCount > 0 && (
+            <button
+              type="button"
+              onClick={handleClearCompleted}
+              className="flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-[#12151C] dark:text-slate-300 dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Bersihkan yang Selesai</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTask(null);
+              setModalOpen(true);
+            }}
+            className="flex min-h-[38px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap shrink-0"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span>Tambah</span>
+          </button>
+        </div>
       </div>
 
       {/* Search & Simple Tabs */}
